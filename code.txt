@@ -1,0 +1,322 @@
+import numpy as np
+
+bills = [850,900,950,980,1000,1020,1050,1075,1100,1125,
+         1150,1175,1200,1250,1300,1350,1400,1450,1500,
+         1600,1700,1800,1900,2100,2300]
+
+Q1 = np.percentile(bills, 25)
+median = np.median(bills)
+Q3 = np.percentile(bills, 75)
+IQR = Q3 - Q1
+
+print("Q1:", Q1)
+print("Median:", median)
+print("Q3:", Q3)
+print("IQR:", IQR)
+
+************************************************
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+df = pd.read_csv("Housing.csv")
+
+print(df.head())
+print(df.describe())
+
+sns.histplot(df["price"], kde=True)
+plt.title("Housing Price")
+plt.show()
+
+sns.scatterplot(x="area", y="price", hue="furnishingstatus", data=df)
+plt.title("Price vs Area")
+plt.show()
+
+sns.boxplot(x="bedrooms", y="price", data=df)
+plt.title("Price vs Bedrooms")
+plt.show()
+
+sns.boxplot(x="bathrooms", y="price", data=df)
+plt.title("Price vs Bathrooms")
+plt.show()
+
+sns.barplot(x="furnishingstatus", y="price", data=df)
+plt.title("Average Price by Furnishing")
+plt.show()
+
+sns.boxplot(x="parking", y="price", data=df)
+plt.title("Price vs Parking")
+plt.show()
+
+sns.heatmap(df.corr(numeric_only=True), annot=True)
+plt.title("Correlation Heatmap")
+plt.show()
+
+
+*************************************************************
+
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("smartphone.csv")
+
+df["price"] = df["price"].str.replace("₹","").str.replace(",","").astype(float)
+df["battery"] = df["battery"].str.extract(r"(\d+)").astype(float)
+df["display"] = df["display"].str.extract(r"([\d.]+)").astype(float)
+
+sns.heatmap(df[["price","battery","display"]].corr(), annot=True)
+plt.show()
+
+
+**************************************************************
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+
+steps = np.random.lognormal(7, 0.5, 10000)
+means = [np.mean(np.random.choice(steps, 50)) for i in range(10)]
+
+print("Sample means:", means)
+
+plt.hist(means, bins=5, edgecolor="black")
+plt.xlabel("Sample Mean Step Count")
+plt.ylabel("Frequency")
+plt.title("Distribution of Sample Means")
+plt.show()
+
+
+
+********************************************************
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("train.csv")
+
+df["Title"] = df["Name"].str.extract(" ([A-Za-z]+)\.")
+df["Cabin"] = df["Cabin"].astype(str).str[0]
+
+df["Age"] = df["Age"].fillna(df["Age"].median())
+df["Fare"] = df["Fare"].fillna(df["Fare"].median())
+df["Embarked"] = df["Embarked"].fillna(df["Embarked"].mode()[0])
+
+df["AgeBin"] = pd.cut(df["Age"], [0,12,18,35,60,80],
+                      labels=["Child","Teen","Young","Adult","Senior"])
+df["FareBin"] = pd.qcut(df["Fare"], 4,
+                        labels=["Low","Mid-Low","Mid-High","High"])
+df["SibSpBin"] = pd.cut(df["SibSp"], [-1,0,1,2,8],
+                        labels=["0","1","2","3+"])
+df["ParchBin"] = pd.cut(df["Parch"], [-1,0,1,2,6],
+                        labels=["0","1","2","3+"])
+
+features = ["Pclass","Sex","Embarked","Title","Cabin",
+            "AgeBin","FareBin","SibSpBin","ParchBin"]
+
+iv = {}
+
+for f in features:
+    g = df.groupby(f, observed=True)["Survived"].agg(["sum","count"])
+    good = g["sum"] / g["sum"].sum()
+    bad = (g["count"]-g["sum"]) / (g["count"]-g["sum"]).sum()
+    woe = np.log((good+1e-5)/(bad+1e-5))
+    df[f+"_WOE"] = df[f].map(woe)
+    iv[f] = ((good-bad)*woe).sum()
+
+print("IV:\n", pd.Series(iv).sort_values(ascending=False))
+print(df[[f+"_WOE" for f in features]].head())
+
+plt.bar(iv.keys(), iv.values())
+plt.xticks(rotation=45)
+plt.title("Information Value of Titanic Features")
+plt.show()
+
+
+**************************************************************************
+
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+import pandas as pd
+
+docs = [
+"The football team won the championship after a thrilling match.",
+"Cricket players train hard to improve their batting and bowling skills.",
+"The government announced new economic reforms to boost employment.",
+"Elections are crucial for maintaining democracy in a country."
+]
+
+# Bag of Words
+bow = CountVectorizer(stop_words="english")
+x = bow.fit_transform(docs)
+
+print("Bag of Words:")
+print(pd.DataFrame(x.toarray(), columns=bow.get_feature_names_out()))
+
+# TF-IDF
+tfidf = TfidfVectorizer(stop_words="english")
+x = tfidf.fit_transform(docs)
+
+print("\nTF-IDF:")
+print(pd.DataFrame(x.toarray(),
+                   columns=tfidf.get_feature_names_out()).round(2))
+
+******************************************************************************
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+
+np.random.seed(0)
+
+X = np.linspace(-4,4,25).reshape(-1,1)
+y = 0.5*X**2 + X + 2 + np.random.normal(0,1.5,X.shape)
+
+for d in [1,2,3,4,5]:
+    p = PolynomialFeatures(d)
+    xp = p.fit_transform(X)
+
+    model = LinearRegression().fit(xp,y)
+    pred = model.predict(xp)
+
+    print("Degree", d, "MSE:", mean_squared_error(y,pred))
+
+    plt.scatter(X,y)
+    plt.plot(X,pred)
+    plt.title("Degree "+str(d))
+    plt.show()
+
+******************************************************************88
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder,StandardScaler
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score,confusion_matrix
+
+df=pd.read_csv("titanic.csv")
+df[["sex","embarked"]]=df[["sex","embarked"]].apply(LabelEncoder().fit_transform)
+
+X,y=df.drop("survived",axis=1),df.survived
+X=StandardScaler().fit_transform(X)
+X1,X2,y1,y2=train_test_split(X,y,test_size=.2,random_state=42)
+
+for k in ["linear","rbf"]:
+    p=SVC(kernel=k).fit(X1,y1).predict(X2)
+    print(k,"Accuracy:",accuracy_score(y2,p))
+
+    sns.heatmap(confusion_matrix(y2,p),annot=True,fmt="d")
+    plt.title(k+" Kernel")
+    plt.xlabel("Predicted")
+    plt.ylabel("Actual")
+    plt.show()
+
+
+*********************************************
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import SplineTransformer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+
+df=pd.read_csv("Housing_Spline.csv")
+
+X=df[["sqft_living"]]
+y=df["price"]
+
+model=make_pipeline(
+    SplineTransformer(n_knots=4,degree=2),
+    Ridge(alpha=1)
+)
+model.fit(X,y)
+
+x=np.linspace(X.min(),X.max(),200).reshape(-1,1)
+plt.scatter(X,y)
+plt.plot(x,model.predict(x))
+plt.axvline(2000,linestyle="--")
+plt.xlabel("Square Feet")
+plt.ylabel("Price")
+plt.title("Spline Regression")
+plt.show()
+********************************************************
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import Ridge,Lasso
+from sklearn.metrics import *
+
+data = load_diabetes()
+a,b,c,d = train_test_split(data.data,data.target,test_size=0.2,random_state=42)
+
+for n in [1,10]:
+    for model in [Ridge(n),Lasso(n)]:
+        model.fit(a,c)
+        p = model.predict(b)
+
+        print(model)
+        print(r2_score(d,p),mean_squared_error(d,p))
+        plt.plot(model.coef_)
+
+plt.legend(['Ridge','LASSO'])
+plt.show()
+
+
+*************************************************
+
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_blobs
+from sklearn.mixture import GaussianMixture
+
+X,y=make_blobs(600,centers=[[0,0],[5,5],[0,5]],
+               cluster_std=[.8,1,.6],random_state=42)
+
+g=GaussianMixture(3).fit(X)
+
+print("Actual:",[[0,0],[5,5],[0,5]])
+print("Estimated:",g.means_)
+
+plt.subplot(1,2,1)
+plt.scatter(X[:,0],X[:,1],c=y)
+plt.title("Actual Clusters")
+
+plt.subplot(1,2,2)
+plt.scatter(X[:,0],X[:,1],c=g.predict(X))
+plt.scatter(*g.means_.T,marker="x",s=150)
+plt.title("GMM Predicted Clusters")
+
+plt.show()
+
+*****************************************************
+
+
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis as LDA
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import precision_score,recall_score,f1_score,confusion_matrix
+
+X,y=make_classification(n_samples=1000,n_features=2,n_informative=2,
+                        n_redundant=0,weights=[.9,.1],random_state=42)
+
+print("Covariance:\n",np.cov(X.T))
+
+z=LDA(n_components=1).fit_transform(X,y)
+print("LDA:\n",z[:10])
+
+a,b,c,d=train_test_split(X,y,test_size=.2,stratify=y,random_state=42)
+m=LogisticRegression(class_weight="balanced").fit(a,c)
+p=m.predict(b)
+
+print("Coefficients:",m.coef_[0])
+print("Odds Ratios:",np.exp(m.coef_[0]))
+print("Precision:",precision_score(d,p))
+print("Recall:",recall_score(d,p))
+print("F1:",f1_score(d,p))
+print("Confusion Matrix:\n",confusion_matrix(d,p))
